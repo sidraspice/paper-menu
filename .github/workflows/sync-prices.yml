@@ -1,0 +1,28 @@
+name: sync-prices
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch prices (read only)
+        run: |
+          curl -fsS --max-time 30 https://sidra-menu.vercel.app/api/products -o raw.json
+          jq -e '.products | length > 20' raw.json > /dev/null
+          jq -c --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {fetchedAt: $t}' raw.json > new.json
+          if [ -f prices.json ] && diff <(jq -S 'del(.fetchedAt, .updatedAt)' prices.json) <(jq -S 'del(.fetchedAt, .updatedAt)' new.json) > /dev/null; then
+            echo "no change"
+          else
+            mv new.json prices.json
+            rm -f raw.json
+            git config user.name "prices-bot"
+            git config user.email "prices-bot@users.noreply.github.com"
+            git add prices.json
+            git commit -m "update prices"
+            git push
+          fi
