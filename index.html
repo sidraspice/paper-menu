@@ -144,7 +144,7 @@ async function getJSON(url,ms){const c=new AbortController();const t=setTimeout(
 const fmt=ts=>{try{return new Date(ts).toLocaleString("ar-EG",{dateStyle:"medium",timeStyle:"short"})}catch(e){return ""}};
 function valid(d){return d&&Array.isArray(d.products)&&d.products.length>=20&&d.products.every(p=>p&&p.id&&p.name&&p.category&&Array.isArray(p.variants))}
 async function load(){
- $("refresh").disabled=true;setStat("⏳ بحمّل الأسعار من المنيو...");
+ const first=!items.length;const prevLive={};items.forEach(it=>{prevLive[it.id]=it.live.join("|")});$("refresh").disabled=true;$("refresh").textContent="⏳ بيحدّث...";setStat("⏳ بحمّل الأسعار من المنيو...");if(!first)await new Promise(r=>setTimeout(r,500));
  try{await document.fonts.load("400 12px SidraAr")}catch(e){}
  let d=null,src="";
  try{const x=await getJSON(API,9000);if(valid(x)){d=x;src="live"}}catch(e){}
@@ -153,14 +153,14 @@ async function load(){
   const list0=fromProducts(d.products);
   try{localStorage.setItem(KEY_LIVE,JSON.stringify({t:d.fetchedAt||new Date().toISOString(),items:list0}))}catch(e){}
   items=prep(list0);buildList();
-  if(src==="live")setStat("✅ الأسعار والأوزان متحدّثة دلوقتي من المنيو الإلكتروني ("+items.length+" صنف).");
-  else setStat("✅ الأسعار من آخر نسخة للمنيو الإلكتروني ("+items.length+" صنف)، وآخر تغيير في الأسعار اتسجّل "+fmt(d.fetchedAt)+". لو لسه مغيّر حاجة في المنيو من دقايق استنى شوية ودوس «تحديث من المنيو».");
+  const nowT=new Date().toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"});let chg=0;if(!first)items.forEach(it=>{if(prevLive[it.id]!==it.live.join("|"))chg++});const tail=chg?("اتحدّث "+chg+" صنف من المنيو."):"مفيش تغيير، الأسعار زي ما هي.";const ovn=changedCount();const ovt=ovn?(" وتعديلاتك اليدوية ("+ovn+") لسه زي ما هي."):"";if(src==="live")setStat("✅ اتأكدت من المنيو الإلكتروني الساعة "+nowT+": "+tail+" ("+items.length+" صنف)."+ovt);
+  else setStat("✅ اتأكدت الساعة "+nowT+": "+tail+" ("+items.length+" صنف). المصدر آخر نسخة منشورة من المنيو، وآخر تغيير في الأسعار اتسجّل "+fmt(d.fetchedAt)+"."+ovt);
  }else{
   let c=null;try{c=JSON.parse(localStorage.getItem(KEY_LIVE)||"null")}catch(e){}
   if(c&&c.items&&c.items.length>=20){items=prep(c.items);buildList();setStat("⚠️ معرفتش أوصل للمنيو دلوقتي. بستخدم آخر أسعار اتحمّلت ("+fmt(c.t)+"). جرّب «تحديث من المنيو» بعد شوية.",true)}
   else{items=prep(SNAP.map(s=>({id:s.id,cat:s.cat,name:s.name,vals:s.vals})));buildList();setStat("⚠️ معرفتش أوصل للمنيو دلوقتي. بستخدم الأسعار اللي كانت وقت تجهيز الصفحة (29 نوفمبر). جرّب «تحديث من المنيو» بعد شوية.",true)}
  }
- $("refresh").disabled=false}
+ $("refresh").disabled=false;$("refresh").textContent="🔄 تحديث من المنيو";{const e=$("stat");e.style.transition="none";e.style.outline="3px solid #4f6b45";setTimeout(()=>{e.style.transition="outline-color 1s";e.style.outline="3px solid transparent"},700)}}
 $("refresh").onclick=load;
 $("reset").onclick=function(){
  if(this.dataset.sure!=="1"){this.dataset.sure="1";this.textContent="متأكد؟ دوس تاني";setTimeout(()=>{this.dataset.sure="0";this.textContent="شيل تعديلاتي"},4000);return}
